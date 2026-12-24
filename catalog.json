@@ -1,0 +1,470 @@
+[
+ {
+  "id": "macbook-pro-m3",
+  "product": "MacBook Pro M3",
+  "terms": [
+   "macbook pro m3"
+  ],
+  "resale": 3330
+ },
+ {
+  "id": "iphone-17-pro",
+  "product": "iPhone 17 Pro",
+  "terms": [
+   "iphone 17 pro"
+  ],
+  "resale": 1185
+ },
+ {
+  "id": "ps5-pro",
+  "product": "PlayStation 5 Pro",
+  "terms": [
+   "ps5 pro",
+   "playstation 5 pro"
+  ],
+  "resale": 1110
+ },
+ {
+  "id": "iphone-17",
+  "product": "iPhone 17",
+  "terms": [
+   "iphone 17"
+  ],
+  "resale": 744
+ },
+ {
+  "id": "iphone-17-pro-max",
+  "product": "iPhone 17 Pro Max",
+  "terms": [
+   "iphone 17 pro max"
+  ],
+  "resale": 1148
+ },
+ {
+  "id": "galaxy-s25",
+  "product": "Galaxy S25",
+  "terms": [
+   "galaxy s25"
+  ],
+  "resale": 412
+ },
+ {
+  "id": "iphone-14-pro",
+  "product": "iPhone 14 Pro",
+  "terms": [
+   "iphone 14 pro"
+  ],
+  "resale": 402
+ },
+ {
+  "id": "ipad-mini-6",
+  "product": "iPad mini 6",
+  "terms": [
+   "ipad mini 6th",
+   "ipad mini 6"
+  ],
+  "resale": 312
+ },
+ {
+  "id": "iphone-16-pro-max",
+  "product": "iPhone 16 Pro Max",
+  "terms": [
+   "iphone 16 pro max"
+  ],
+  "resale": 786
+ },
+ {
+  "id": "iphone-15-pro",
+  "product": "iPhone 15 Pro",
+  "terms": [
+   "iphone 15 pro"
+  ],
+  "resale": 528
+ },
+ {
+  "id": "galaxy-s24",
+  "product": "Galaxy S24",
+  "terms": [
+   "galaxy s24"
+  ],
+  "resale": 330
+ },
+ {
+  "id": "spec-stumpjumper",
+  "product": "Specialized Stumpjumper",
+  "terms": [
+   "stumpjumper",
+   "specialized stumpjumper"
+  ],
+  "resale": 972
+ },
+ {
+  "id": "trek-madone",
+  "product": "Trek Madone",
+  "terms": [
+   "madone",
+   "trek madone"
+  ],
+  "resale": 648
+ },
+ {
+  "id": "iphone-16-pro",
+  "product": "iPhone 16 Pro",
+  "terms": [
+   "iphone 16 pro"
+  ],
+  "resale": 740
+ },
+ {
+  "id": "galaxy-s22-ultra",
+  "product": "Galaxy S22 Ultra",
+  "terms": [
+   "s22 ultra",
+   "galaxy s22 ultra"
+  ],
+  "resale": 373
+ },
+ {
+  "id": "iphone-11-pro",
+  "product": "iPhone 11 Pro",
+  "terms": [
+   "iphone 11 pro"
+  ],
+  "resale": 174
+ },
+ {
+  "id": "iphone-11",
+  "product": "iPhone 11",
+  "terms": [
+   "iphone 11"
+  ],
+  "resale": 158
+ },
+ {
+  "id": "spec-allez",
+  "product": "Specialized Allez",
+  "terms": [
+   "allez",
+   "specialized allez"
+  ],
+  "resale": 216
+ },
+ {
+  "id": "aeron",
+  "product": "Herman Miller Aeron",
+  "terms": [
+   "herman miller aeron"
+  ],
+  "resale": 599
+ },
+ {
+  "id": "pixel-10-pro",
+  "product": "Pixel 10 Pro",
+  "terms": [
+   "pixel 10 pro"
+  ],
+  "resale": 529
+ },
+ {
+  "id": "iphone-13",
+  "product": "iPhone 13",
+  "terms": [
+   "iphone 13"
+  ],
+  "resale": 246
+ },
+ {
+  "id": "iphone-13-pro-max",
+  "product": "iPhone 13 Pro Max",
+  "terms": [
+   "iphone 13 pro max"
+  ],
+  "resale": 373
+ },
+ {
+  "id": "galaxy-s24-plus",
+  "product": "Galaxy S24+",
+  "terms": [
+   "s24 plus",
+   "galaxy s24+"
+  ],
+  "resale": 411
+ },
+ {
+  "id": "iphone-se",
+  "product": "iPhone SE",
+  "terms": [
+   "iphone se"
+  ],
+  "resale": 67
+ },
+ {
+  "id": "iphone-16-plus",
+  "product": "iPhone 16 Plus",
+  "terms": [
+   "iphone 16 plus"
+  ],
+  "resale": 620
+ },
+ {
+  "id": "iphone-13-pro",
+  "product": "iPhone 13 Pro",
+  "terms": [
+   "iphone 13 pro"
+  ],
+  "resale": 307
+ },
+ {
+  "id": "giant-talon",
+  "product": "Giant Talon",
+  "terms": [
+   "talon",
+   "giant talon"
+  ],
+  "resale": 252
+ },
+ {
+  "id": "sony-a7-iv",
+  "product": "Sony a7 IV",
+  "terms": [
+   "a7 iv",
+   "sony a7 iv"
+  ],
+  "resale": 1492
+ },
+ {
+  "id": "iphone-14-pro-max",
+  "product": "iPhone 14 Pro Max",
+  "terms": [
+   "iphone 14 pro max"
+  ],
+  "resale": 489
+ },
+ {
+  "id": "iphone-12",
+  "product": "iPhone 12",
+  "terms": [
+   "iphone 12"
+  ],
+  "resale": 166
+ },
+ {
+  "id": "pixel-9",
+  "product": "Pixel 9",
+  "terms": [
+   "pixel 9"
+  ],
+  "resale": 363
+ },
+ {
+  "id": "iphone-15-pro-max",
+  "product": "iPhone 15 Pro Max",
+  "terms": [
+   "iphone 15 pro max"
+  ],
+  "resale": 587
+ },
+ {
+  "id": "iphone-14-plus",
+  "product": "iPhone 14 Plus",
+  "terms": [
+   "iphone 14 plus"
+  ],
+  "resale": 336
+ },
+ {
+  "id": "iphone-11-pro-max",
+  "product": "iPhone 11 Pro Max",
+  "terms": [
+   "iphone 11 pro max"
+  ],
+  "resale": 222
+ },
+ {
+  "id": "pixel-10",
+  "product": "Pixel 10",
+  "terms": [
+   "pixel 10"
+  ],
+  "resale": 463
+ },
+ {
+  "id": "galaxy-s25-ultra",
+  "product": "Galaxy S25 Ultra",
+  "terms": [
+   "s25 ultra",
+   "galaxy s25 ultra"
+  ],
+  "resale": 711
+ },
+ {
+  "id": "spec-rockhopper",
+  "product": "Specialized Rockhopper",
+  "terms": [
+   "rockhopper",
+   "specialized rockhopper"
+  ],
+  "resale": 135
+ },
+ {
+  "id": "iphone-xr",
+  "product": "iPhone XR",
+  "terms": [
+   "iphone xr"
+  ],
+  "resale": 115
+ },
+ {
+  "id": "iphone-15",
+  "product": "iPhone 15",
+  "terms": [
+   "iphone 15"
+  ],
+  "resale": 382
+ },
+ {
+  "id": "steelcase-leap",
+  "product": "Steelcase Leap",
+  "terms": [
+   "steelcase leap"
+  ],
+  "resale": 299
+ },
+ {
+  "id": "switch-oled",
+  "product": "Nintendo Switch OLED",
+  "terms": [
+   "switch oled",
+   "nintendo switch oled"
+  ],
+  "resale": 196
+ },
+ {
+  "id": "milwaukee-m18",
+  "product": "Milwaukee M18 tool",
+  "terms": [
+   "milwaukee m18",
+   "milwaukee m18 tool"
+  ],
+  "resale": 80
+ },
+ {
+  "id": "macbook-pro-m4",
+  "product": "MacBook Pro M4",
+  "terms": [
+   "macbook pro m4"
+  ],
+  "resale": 4140
+ },
+ {
+  "id": "trek-dual-sport",
+  "product": "Trek Dual Sport",
+  "terms": [
+   "dual sport",
+   "trek dual sport"
+  ],
+  "resale": 161
+ },
+ {
+  "id": "iphone-16",
+  "product": "iPhone 16",
+  "terms": [
+   "iphone 16"
+  ],
+  "resale": 588
+ },
+ {
+  "id": "iphone-17-air",
+  "product": "iPhone 17 Air",
+  "terms": [
+   "iphone 17 air"
+  ],
+  "resale": 779
+ },
+ {
+  "id": "pixel-9-pro",
+  "product": "Pixel 9 Pro",
+  "terms": [
+   "pixel 9 pro"
+  ],
+  "resale": 476
+ },
+ {
+  "id": "galaxy-s26-plus",
+  "product": "Galaxy S26+",
+  "terms": [
+   "s26 plus",
+   "galaxy s26+"
+  ],
+  "resale": 716
+ },
+ {
+  "id": "iphone-12-pro-max",
+  "product": "iPhone 12 Pro Max",
+  "terms": [
+   "iphone 12 pro max"
+  ],
+  "resale": 319
+ },
+ {
+  "id": "cannondale-synapse",
+  "product": "Cannondale Synapse",
+  "terms": [
+   "synapse",
+   "cannondale synapse"
+  ],
+  "resale": 351
+ },
+ {
+  "id": "marantz-receiver",
+  "product": "Vintage Marantz receiver",
+  "terms": [
+   "marantz",
+   "vintage marantz receiver"
+  ],
+  "resale": 605
+ },
+ {
+  "id": "spec-tarmac",
+  "product": "Specialized Tarmac",
+  "terms": [
+   "tarmac",
+   "specialized tarmac"
+  ],
+  "resale": 594
+ },
+ {
+  "id": "spec-roubaix",
+  "product": "Specialized Roubaix",
+  "terms": [
+   "roubaix",
+   "specialized roubaix"
+  ],
+  "resale": 1800
+ },
+ {
+  "id": "macbook-pro-m1",
+  "product": "MacBook Pro M1",
+  "terms": [
+   "macbook pro m1"
+  ],
+  "resale": 215
+ },
+ {
+  "id": "macbook-pro-m2",
+  "product": "MacBook Pro M2",
+  "terms": [
+   "macbook pro m2"
+  ],
+  "resale": 495
+ },
+ {
+  "id": "sony-a7c-ii",
+  "product": "Sony a7C II",
+  "terms": [
+   "a7c ii",
+   "sony a7c ii"
+  ],
+  "resale": 1260
+ }
+]

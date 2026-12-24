@@ -1,7 +1,8 @@
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Linking,
   NativeModules,
   Platform,
@@ -15,15 +16,52 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
 
+import { auth, db } from "./firebase";
 import savedReport from "./report.json";
 
 const API_PORT = 8080;
 const isWeb = Platform.OS === "web";
 
+const LOCATIONS = [
+  { id: "sfbay", label: "SF bay" },
+  { id: "losangeles", label: "Los Angeles" },
+  { id: "sandiego", label: "San Diego" },
+  { id: "sacramento", label: "Sacramento" },
+  { id: "newyork", label: "New York" },
+  { id: "chicago", label: "Chicago" },
+  { id: "seattle", label: "Seattle" },
+  { id: "portland", label: "Portland" },
+  { id: "austin", label: "Austin" },
+  { id: "dallas", label: "Dallas" },
+  { id: "houston", label: "Houston" },
+  { id: "denver", label: "Denver" },
+  { id: "phoenix", label: "Phoenix" },
+  { id: "boston", label: "Boston" },
+  { id: "atlanta", label: "Atlanta" },
+  { id: "miami", label: "Miami" },
+  { id: "philadelphia", label: "Philadelphia" },
+  { id: "washington", label: "Washington DC" },
+];
+
+function locationLabel(id) {
+  const match = LOCATIONS.find((item) => item.id === id);
+  return match ? match.label : "SF bay";
+}
+
 function money(value) {
   const amount = Math.abs(Number(value) || 0).toLocaleString("en-US");
-  return value < 0 ? `-$${amount}` : `$${amount}`;
+  return value < 0 ? "-$" + amount : "$" + amount;
 }
 
 function profitOf(item) {
@@ -34,6 +72,40 @@ function resaleOf(item) {
   return item.resale_value ?? item.market_sell ?? item.probable_sell;
 }
 
+function itemKey(item) {
+  const source = String(item && (item.url || item.title) || "");
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i += 1) {
+    hash ^= source.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return "flip-" + (hash >>> 0).toString(36);
+}
+
+function cleanItem(item) {
+  try {
+    return JSON.parse(JSON.stringify(item));
+  } catch (error) {
+    return Object.assign({}, item);
+  }
+}
+
+function authError(error) {
+  const code = (error && error.code) || "";
+  if (code.indexOf("invalid-credential") >= 0 || code.indexOf("wrong-password") >= 0 || code.indexOf("user-not-found") >= 0) {
+    return "Email or password is not right.";
+  }
+  if (code.indexOf("email-already-in-use") >= 0) return "That email already has an account. Sign in instead.";
+  if (code.indexOf("weak-password") >= 0) return "Use a password with at least 6 characters.";
+  if (code.indexOf("invalid-email") >= 0) return "That email does not look right.";
+  if (code.indexOf("popup-closed") >= 0) return "The Google window closed before finishing.";
+  if (code.indexOf("popup-blocked") >= 0) return "Allow pop-ups to continue with Google.";
+  if (code.indexOf("unauthorized-domain") >= 0) return "This domain is not authorized for Google sign-in yet.";
+  if (code.indexOf("operation-not-allowed") >= 0) return "That sign-in method is not enabled yet.";
+  if (code.indexOf("too-many-requests") >= 0) return "Too many tries. Wait a minute and try again.";
+  return (error && error.message) || "That did not work. Try again.";
+}
+
 function devHost() {
   const scriptURL = NativeModules?.SourceCode?.scriptURL || "";
   const match = scriptURL.match(/https?:\/\/([^:/]+)/);
@@ -41,10 +113,10 @@ function devHost() {
 }
 
 function apiBases() {
-  const bases = [`http://127.0.0.1:${API_PORT}`];
+  const bases = ["http://127.0.0.1:" + API_PORT];
   const host = devHost();
   if (host && host !== "127.0.0.1" && host !== "localhost") {
-    bases.unshift(`http://${host}:${API_PORT}`);
+    bases.unshift("http://" + host + ":" + API_PORT);
   }
   return bases;
 }
@@ -53,7 +125,7 @@ async function request(path, options, bases) {
   let lastError = new Error("The scanner is not running.");
   for (const base of bases) {
     try {
-      const response = await fetch(`${base}${path}`, options);
+      const response = await fetch("" + base + path, options);
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.error || "The scan failed.");
@@ -66,7 +138,7 @@ async function request(path, options, bases) {
   throw lastError;
 }
 
-function DealCard({ item, colors, onOpen }) {
+function DealCard({ item, colors, onOpen, saved, onToggleSave }) {
   const profit = profitOf(item);
   const positive = profit >= 0;
   return (
@@ -85,18 +157,37 @@ function DealCard({ item, colors, onOpen }) {
       </Text>
       <Text style={[styles.meta, { color: colors.muted }]}>
         Ask {money(item.ask)} · resale {money(resaleOf(item))}
-        {item.basis ? ` · ${item.basis}` : ""}
+        {item.basis ? " · " + item.basis : ""}
       </Text>
-      {item.sold_url ? (
-        <Pressable onPress={() => onOpen(item.sold_url)}>
-          <Text style={[styles.link, { color: colors.pos }]}>Sale prices</Text>
-        </Pressable>
-      ) : null}
       {item.suspicious ? (
         <Text style={[styles.flag, { color: colors.warn, backgroundColor: colors.warnBg }]}>
           Ask is far below the comparison price
         </Text>
       ) : null}
+      <View style={[styles.cardFooter, { borderTopColor: colors.line }]}>
+        <Pressable
+          onPress={(event) => {
+            if (event && event.stopPropagation) event.stopPropagation();
+            if (onToggleSave) onToggleSave(item);
+          }}
+          style={styles.footerButton}
+        >
+          <Text style={{ color: saved ? colors.pos : colors.muted, fontWeight: "600" }}>
+            {saved ? "★ Saved" : "☆ Save"}
+          </Text>
+        </Pressable>
+        {item.sold_url ? (
+          <Pressable
+            onPress={(event) => {
+              if (event && event.stopPropagation) event.stopPropagation();
+              onOpen(item.sold_url);
+            }}
+            style={styles.footerButton}
+          >
+            <Text style={[styles.link, { color: colors.pos, marginTop: 0 }]}>Sale prices</Text>
+          </Pressable>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -109,7 +200,36 @@ export default function App() {
   const [status, setStatus] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const [address, setAddress] = useState(`http://127.0.0.1:${API_PORT}`);
+  const [address, setAddress] = useState("http://127.0.0.1:" + API_PORT);
+
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authMode, setAuthMode] = useState("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMsg, setAuthMsg] = useState("");
+  const [saved, setSaved] = useState({});
+  const [splash, setSplash] = useState(true);
+  const [location, setLocation] = useState(() => {
+    try {
+      if (isWeb && typeof localStorage !== "undefined") {
+        const stored = localStorage.getItem("flips-location");
+        if (stored && LOCATIONS.some((item) => item.id === stored)) return stored;
+      }
+    } catch (error) {}
+    return "sfbay";
+  });
+
+  const scanSeq = useRef(0);
+  const scanForRef = useRef(null);
+  const locationRef = useRef(location);
+  locationRef.current = location;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSplash(false), 1200);
+    return () => clearTimeout(timer);
+  }, []);
 
   const load = useCallback(async () => {
     const result = await request("/api/report", { signal: AbortSignal.timeout(8000) }, apiBases());
@@ -126,10 +246,193 @@ export default function App() {
     });
   }, [load]);
 
+  async function scanFor(loc) {
+    const seq = ++scanSeq.current;
+    setScanning(true);
+    setStatus("Scanning Craigslist in " + locationLabel(loc) + ". This can take a few seconds.");
+    try {
+      if (isWeb) {
+        const response = await fetch("/api/scan?location=" + encodeURIComponent(loc), {
+          signal: AbortSignal.timeout(90000),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "The scan failed.");
+        if (seq !== scanSeq.current) return;
+        setReport(data);
+        setStatus("");
+      } else {
+        const bases = [address].concat(apiBases());
+        const result = await request(
+          "/api/refresh?location=" + encodeURIComponent(loc),
+          { method: "POST", signal: AbortSignal.timeout(8 * 60 * 1000) },
+          bases,
+        );
+        if (seq !== scanSeq.current) return;
+        setReport(result.data);
+        setAddress(result.base);
+        setStatus("Scan finished.");
+      }
+    } catch (error) {
+      if (seq === scanSeq.current) setStatus(error.message || "The scan failed.");
+    } finally {
+      if (seq === scanSeq.current) setScanning(false);
+    }
+  }
+  scanForRef.current = scanFor;
+
+  useEffect(() => {
+    let stored = null;
+    try {
+      if (isWeb && typeof localStorage !== "undefined") stored = localStorage.getItem("flips-location");
+    } catch (error) {}
+    if (stored && stored !== "sfbay" && LOCATIONS.some((item) => item.id === stored)) {
+      setLocation(stored);
+      void scanForRef.current?.(stored);
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (next) => {
+      setUser(next);
+      setAuthReady(true);
+      setAuthMsg("");
+      if (!next) {
+        setSaved({});
+        return;
+      }
+      try {
+        const snapshot = await getDocs(collection(db, "users", next.uid, "savedFlips"));
+        const nextSaved = {};
+        snapshot.forEach((entry) => {
+          nextSaved[entry.id] = entry.data();
+        });
+        setSaved(nextSaved);
+      } catch (error) {}
+      try {
+        const pref = await getDoc(doc(db, "users", next.uid, "meta", "flipsPrefs"));
+        const storedLocation = pref.exists() ? pref.data().location : null;
+        if (storedLocation && storedLocation !== locationRef.current && LOCATIONS.some((item) => item.id === storedLocation)) {
+          setLocation(storedLocation);
+          void scanForRef.current?.(storedLocation);
+        }
+      } catch (error) {}
+    });
+    return () => unsubscribe();
+  }, []);
+
+  async function submitAuth() {
+    setAuthMsg("");
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setAuthMsg("Enter your email.");
+      return;
+    }
+    if (authMode === "reset") {
+      setAuthBusy(true);
+      try {
+        await sendPasswordResetEmail(auth, cleanEmail);
+        setAuthMsg("Password reset email sent. Check your inbox.");
+      } catch (error) {
+        setAuthMsg(authError(error));
+      } finally {
+        setAuthBusy(false);
+      }
+      return;
+    }
+    if (!password) {
+      setAuthMsg("Enter your password.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      if (authMode === "signup") {
+        await createUserWithEmailAndPassword(auth, cleanEmail, password);
+      } else {
+        await signInWithEmailAndPassword(auth, cleanEmail, password);
+      }
+      setPassword("");
+      setAuthMsg("");
+    } catch (error) {
+      setAuthMsg(authError(error));
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function googleAuth() {
+    setAuthMsg("");
+    setAuthBusy(true);
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+      setPassword("");
+    } catch (error) {
+      setAuthMsg(authError(error));
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signOutUser() {
+    try {
+      await signOut(auth);
+      setSaved({});
+    } catch (error) {
+      setStatus(authError(error));
+    }
+  }
+
+  async function toggleSaved(item) {
+    if (!user) {
+      setStatus("Sign in to save flips to your list.");
+      setAuthMsg("Sign in to save items.");
+      return;
+    }
+    const id = itemKey(item);
+    if (saved[id]) {
+      try {
+        await deleteDoc(doc(db, "users", user.uid, "savedFlips", id));
+        setSaved((prev) => {
+          const next = Object.assign({}, prev);
+          delete next[id];
+          return next;
+        });
+      } catch (error) {
+        setStatus("Could not remove that saved item.");
+      }
+      return;
+    }
+    const record = Object.assign({}, cleanItem(item), { savedAt: Date.now() });
+    try {
+      await setDoc(doc(db, "users", user.uid, "savedFlips", id), record);
+      setSaved((prev) => Object.assign({}, prev, { [id]: record }));
+    } catch (error) {
+      setStatus("Could not save that item.");
+    }
+  }
+
+  function chooseLocation(id) {
+    if (id === location && !status) {
+      void scanFor(id);
+      return;
+    }
+    setLocation(id);
+    try {
+      if (isWeb && typeof localStorage !== "undefined") localStorage.setItem("flips-location", id);
+    } catch (error) {}
+    if (user) {
+      void setDoc(doc(db, "users", user.uid, "meta", "flipsPrefs"), { location: id }, { merge: true }).catch(() => {});
+    }
+    void scanFor(id);
+  }
+
   async function reload() {
     setRefreshing(true);
     try {
-      await load();
+      if (isWeb) {
+        await scanFor(location);
+      } else {
+        await load();
+      }
     } catch (error) {
       setStatus(error.message || "Could not reach the scanner.");
     } finally {
@@ -137,117 +440,250 @@ export default function App() {
     }
   }
 
-  async function scan() {
-    setScanning(true);
-    setStatus("Scanning Craigslist and checking sale prices. This usually takes a few minutes.");
-    try {
-      const bases = [address, ...apiBases()];
-      const result = await request(
-        "/api/refresh",
-        { method: "POST", signal: AbortSignal.timeout(8 * 60 * 1000) },
-        bases,
-      );
-      setReport(result.data);
-      setAddress(result.base);
-      setStatus("Scan finished.");
-    } catch (error) {
-      setStatus(error.message || "The scan failed.");
-    } finally {
-      setScanning(false);
-    }
-  }
-
   const profitable = (report.profitable || []).filter((item) => profitOf(item) > 0);
   const rows = profitable.length ? profitable : (report.scored || []).slice(0, 5);
   const bikes = report.bikes || [];
+  const savedItems = Object.values(saved).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
   const open = (url) => {
     if (url) Linking.openURL(url);
+  };
+  const toggleFromReport = (item) => {
+    void toggleSaved(item);
   };
 
   return (
     <SafeAreaProvider>
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <StatusBar style={dark ? "light" : "dark"} />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          isWeb ? undefined : (
-            <RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={colors.muted} />
-          )
-        }
-      >
-        <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Text style={[styles.heading, { color: colors.text }]}>
-              {report.city || "Craigslist"} flips
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]}>
+          <StatusBar style={dark ? "light" : "dark"} />
+          <ScrollView
+            contentContainerStyle={styles.content}
+            refreshControl={
+              isWeb ? undefined : (
+                <RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={colors.muted} />
+              )
+            }
+          >
+            <View style={styles.header}>
+              <View style={styles.headerText}>
+                <Text style={[styles.heading, { color: colors.text }]}>
+                  {report.city || "Craigslist"} flips
+                </Text>
+                <Text style={[styles.meta, { color: colors.muted }]}>
+                  {report.fetched_at ? "Last scan " + report.fetched_at : "No scan yet."}
+                </Text>
+                {isWeb ? (
+                  <Text style={[styles.meta, { color: colors.muted }]}>
+                    Live Craigslist scan for {locationLabel(location)}. Sign in to save flips.
+                  </Text>
+                ) : (
+                  <TextInput
+                    value={address}
+                    onChangeText={setAddress}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    style={[styles.input, { color: colors.text, borderColor: colors.line }]}
+                    placeholder={"http://127.0.0.1:" + API_PORT}
+                    placeholderTextColor={colors.muted}
+                  />
+                )}
+              </View>
+              <Pressable
+                onPress={reload}
+                disabled={scanning}
+                style={[styles.button, { borderColor: colors.line, opacity: scanning ? 0.6 : 1 }]}
+              >
+                {scanning ? (
+                  <ActivityIndicator color={colors.text} />
+                ) : (
+                  <Text style={{ color: colors.text }}>{isWeb ? "Scan" : "Refresh"}</Text>
+                )}
+              </Pressable>
+            </View>
+
+            <Text style={[styles.section, { color: colors.text }]}>Scrape location</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              {LOCATIONS.map((item) => {
+                const selected = item.id === location;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => chooseLocation(item.id)}
+                    style={[
+                      styles.chip,
+                      {
+                        borderColor: selected ? colors.text : colors.line,
+                        backgroundColor: selected ? colors.text : colors.card,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, { color: selected ? colors.bg : colors.text }]}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {authReady && !user ? (
+              <View style={[styles.authBox, { borderColor: colors.line, backgroundColor: colors.card }]}>
+                <Text style={[styles.authTitle, { color: colors.text }]}>
+                  {authMode === "signup" ? "Create an account" : authMode === "reset" ? "Reset password" : "Sign in"}
+                </Text>
+                <Text style={[styles.meta, { color: colors.muted }]}>
+                  Save flips to your list and keep your scan location across devices.
+                </Text>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  placeholder="Email"
+                  placeholderTextColor={colors.muted}
+                  style={[styles.input, { color: colors.text, borderColor: colors.line }]}
+                />
+                {authMode !== "reset" ? (
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    placeholder="Password"
+                    placeholderTextColor={colors.muted}
+                    style={[styles.input, { color: colors.text, borderColor: colors.line }]}
+                  />
+                ) : null}
+                <View style={styles.authButtons}>
+                  <Pressable
+                    onPress={() => void submitAuth()}
+                    disabled={authBusy}
+                    style={[styles.primaryBtn, { backgroundColor: colors.text, opacity: authBusy ? 0.6 : 1 }]}
+                  >
+                    {authBusy ? (
+                      <ActivityIndicator color={colors.bg} />
+                    ) : (
+                      <Text style={{ color: colors.bg, fontWeight: "700" }}>
+                        {authMode === "signup" ? "Create account" : authMode === "reset" ? "Send reset link" : "Sign in"}
+                      </Text>
+                    )}
+                  </Pressable>
+                  {authMode !== "reset" ? (
+                    <Pressable
+                      onPress={() => void googleAuth()}
+                      disabled={authBusy}
+                      style={[styles.button, { borderColor: colors.line, opacity: authBusy ? 0.6 : 1 }]}
+                    >
+                      <Text style={{ color: colors.text }}>Continue with Google</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <View style={styles.authLinks}>
+                  <Pressable
+                    onPress={() => {
+                      setAuthMsg("");
+                      setAuthMode(authMode === "signup" ? "signin" : "signup");
+                    }}
+                  >
+                    <Text style={[styles.link, { color: colors.muted, marginTop: 0 }]}>
+                      {authMode === "signup" ? "Have an account? Sign in" : "New here? Create an account"}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setAuthMsg("");
+                      setAuthMode(authMode === "reset" ? "signin" : "reset");
+                    }}
+                  >
+                    <Text style={[styles.link, { color: colors.muted, marginTop: 0 }]}>
+                      {authMode === "reset" ? "Back to sign in" : "Forgot password?"}
+                    </Text>
+                  </Pressable>
+                </View>
+                {authMsg ? <Text style={[styles.meta, { color: colors.warn }]}>{authMsg}</Text> : null}
+              </View>
+            ) : null}
+
+            {user ? (
+              <View style={[styles.accountBar, { borderColor: colors.line, backgroundColor: colors.card }]}>
+                <Text style={{ color: colors.muted, fontSize: 14, flex: 1 }}>
+                  Signed in as <Text style={{ color: colors.text }}>{user.email}</Text>
+                </Text>
+                <Pressable onPress={() => void signOutUser()}>
+                  <Text style={[styles.link, { color: colors.muted, marginTop: 0 }]}>Sign out</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {status ? <Text style={[styles.meta, { color: colors.muted }]}>{status}</Text> : null}
+
+            <View style={styles.stats}>
+              <Stat value={report.profitable_count ?? profitable.length} label="at least $50" colors={colors} />
+              <Stat value={report.scored_count ?? 0} label="products priced" colors={colors} />
+              <Stat value={report.listing_count ?? 0} label="listings scanned" colors={colors} />
+            </View>
+
+            {savedItems.length ? (
+              <>
+                <Text style={[styles.section, { color: colors.text }]}>Saved items ({savedItems.length})</Text>
+                {savedItems.map((item) => (
+                  <DealCard
+                    key={itemKey(item)}
+                    item={item}
+                    colors={colors}
+                    onOpen={open}
+                    saved={true}
+                    onToggleSave={toggleFromReport}
+                  />
+                ))}
+              </>
+            ) : null}
+
+            <Text style={[styles.section, { color: colors.text }]}>
+              {profitable.length ? "Highest profit" : "Nothing clears $50"}
             </Text>
-            <Text style={[styles.meta, { color: colors.muted }]}>
-              {report.fetched_at
-                ? `Last scan ${report.fetched_at}`
-                : "No scan yet."}
-            </Text>
-            {isWeb ? (
-              <Text style={[styles.meta, { color: colors.muted }]}>
-                Demo of a saved scan. A new Craigslist pass still runs on the local scanner.
-              </Text>
-            ) : (
-              <TextInput
-                value={address}
-                onChangeText={setAddress}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                style={[styles.input, { color: colors.text, borderColor: colors.line }]}
-                placeholder={`http://127.0.0.1:${API_PORT}`}
-                placeholderTextColor={colors.muted}
+            {rows.map((item) => (
+              <DealCard
+                key={item.url}
+                item={item}
+                colors={colors}
+                onOpen={open}
+                saved={Boolean(saved[itemKey(item)])}
+                onToggleSave={toggleFromReport}
               />
-            )}
+            ))}
+            {bikes.length ? (
+              <Text style={[styles.section, { color: colors.text }]}>Bikes from the description</Text>
+            ) : null}
+            {bikes.map((item) => (
+              <DealCard
+                key={"bike-" + item.url}
+                item={item}
+                colors={colors}
+                onOpen={open}
+                saved={Boolean(saved[itemKey(item)])}
+                onToggleSave={toggleFromReport}
+              />
+            ))}
+            {report.method ? (
+              <Text style={[styles.method, { color: colors.muted }]}>{report.method}</Text>
+            ) : null}
+            {(report.questions || []).length ? (
+              <Text style={[styles.section, { color: colors.text }]}>Still open</Text>
+            ) : null}
+            {(report.questions || []).map((question) => (
+              <Text key={question} style={[styles.meta, { color: colors.muted, marginBottom: 8 }]}>
+                {question}
+              </Text>
+            ))}
+          </ScrollView>
+        </SafeAreaView>
+        {splash ? (
+          <View style={[styles.splashOverlay, { backgroundColor: colors.bg }]}>
+            <Image source={require("./assets/craigslist-splash.webp")} style={styles.splashImage} resizeMode="contain" />
           </View>
-          {isWeb ? null : (
-            <Pressable
-              onPress={scan}
-              disabled={scanning}
-              style={[styles.button, { borderColor: colors.line, opacity: scanning ? 0.6 : 1 }]}
-            >
-              {scanning ? (
-                <ActivityIndicator color={colors.text} />
-              ) : (
-                <Text style={{ color: colors.text }}>Refresh</Text>
-              )}
-            </Pressable>
-          )}
-        </View>
-        {status ? <Text style={[styles.meta, { color: colors.muted }]}>{status}</Text> : null}
-        <View style={styles.stats}>
-          <Stat value={report.profitable_count ?? profitable.length} label="at least $50" colors={colors} />
-          <Stat value={report.scored_count ?? 0} label="products priced" colors={colors} />
-          <Stat value={report.listing_count ?? 0} label="listings scanned" colors={colors} />
-        </View>
-        <Text style={[styles.section, { color: colors.text }]}>
-          {profitable.length ? "Highest profit" : "Nothing clears $50"}
-        </Text>
-        {rows.map((item) => (
-          <DealCard key={item.url} item={item} colors={colors} onOpen={open} />
-        ))}
-        {bikes.length ? (
-          <Text style={[styles.section, { color: colors.text }]}>Bikes from the description</Text>
         ) : null}
-        {bikes.map((item) => (
-          <DealCard key={`bike-${item.url}`} item={item} colors={colors} onOpen={open} />
-        ))}
-        {report.method ? (
-          <Text style={[styles.method, { color: colors.muted }]}>{report.method}</Text>
-        ) : null}
-        {(report.questions || []).length ? (
-          <Text style={[styles.section, { color: colors.text }]}>Still open</Text>
-        ) : null}
-        {(report.questions || []).map((question) => (
-          <Text key={question} style={[styles.meta, { color: colors.muted, marginBottom: 8 }]}>
-            {question}
-          </Text>
-        ))}
-      </ScrollView>
-    </SafeAreaView>
+      </View>
     </SafeAreaProvider>
   );
 }
@@ -304,5 +740,18 @@ const styles = StyleSheet.create({
   flag: { alignSelf: "flex-start", marginTop: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: "hidden", fontSize: 13 },
   method: { marginTop: 18, fontSize: 14, lineHeight: 20 },
   button: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8, minWidth: 84, alignItems: "center" },
-  input: { borderWidth: 1, borderRadius: 8, marginTop: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14 },
+  input: { borderWidth: 1, borderRadius: 8, marginTop: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
+  cardFooter: { flexDirection: "row", alignItems: "center", gap: 18, marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  footerButton: { paddingVertical: 4 },
+  chips: { gap: 8, paddingVertical: 4, paddingRight: 16 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  chipText: { fontSize: 13, fontWeight: "600" },
+  authBox: { borderWidth: 1, borderRadius: 12, padding: 14, marginTop: 16, gap: 4 },
+  authTitle: { fontSize: 18, fontWeight: "700" },
+  authButtons: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 8 },
+  primaryBtn: { borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, minWidth: 120, alignItems: "center", justifyContent: "center" },
+  authLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12, marginTop: 8 },
+  accountBar: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  splashOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 100, alignItems: "center", justifyContent: "center", padding: 24 },
+  splashImage: { width: "78%", maxWidth: 380, aspectRatio: 1 },
 });
