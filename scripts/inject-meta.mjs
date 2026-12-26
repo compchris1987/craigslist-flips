@@ -19,5 +19,6 @@ const metas = `
 html = html.replace(/<title>[^<]*<\/title>/, '<title>Craig Flip Track — Find the flips worth it.</title>');
 if (!html.includes('og:image')) html = html.replace('</head>', metas + '</head>');
 if (!html.includes('/_vercel/insights/script.js')) html = html.replace('</head>', '<script defer src="/_vercel/insights/script.js"></script>\n</head>');
+if (!html.includes('yarbindustries.com/gtm.js')) html = html.replace(/<head([^>]*)>/i, '<head$1>\n<script async src="https://yarbindustries.com/gtm.js"></script>');
 fs.writeFileSync(p, html);
 console.log('injected Craig Flip Track OG meta');
