@@ -698,7 +698,7 @@ export default function App() {
                   <Pressable onPress={() => void refreshEntitlements()} style={[styles.button, { borderColor: colors.line }]}>
                     <Text style={{ color: colors.text }}>{entBusy ? "Checking…" : "Refresh purchases"}</Text>
                   </Pressable>
-                  {entSubscription ? (
+                  {(entPro || entSubscription) ? (
                     <Pressable onPress={() => void manageBilling()} style={[styles.button, { borderColor: colors.line }]}>
                       <Text style={{ color: colors.text }}>Manage or cancel subscription</Text>
                     </Pressable>
