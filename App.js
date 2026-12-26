@@ -205,6 +205,10 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [authMode, setAuthMode] = useState("signin");
+  const [showSettings, setShowSettings] = useState(false);
+  const [ent, setEnt] = useState(null);
+  const [entNote, setEntNote] = useState(null);
+  const [entBusy, setEntBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
@@ -379,6 +383,51 @@ export default function App() {
     } catch (error) {
       setStatus(authError(error));
     }
+  }
+
+  const MEMBERSHIP_API = "https://yarbindustries.com";
+  const APP_PRO_URL = "https://buy.stripe.com/bJefZh9dqbYzcEr2Uo5Rm07";
+  const YARB_PRO_URL = "https://buy.stripe.com/5kQ6oHahu4w733R8eI5Rm09";
+  const entPro = Boolean(ent && (ent.yarbPro || (ent.apps && ent.apps.craigfliptrack)));
+  const entSubscription = (ent?.purchases || []).find((p) => p.kind === "subscription" && p.active);
+
+  async function refreshEntitlements() {
+    if (!user?.email) return;
+    setEntBusy(true);
+    setEntNote(null);
+    try {
+      const r = await fetch(MEMBERSHIP_API + "/api/entitlements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email }),
+      });
+      const j = await r.json();
+      setEnt(j);
+      const active = j.yarbPro || (j.apps && j.apps.craigfliptrack);
+      setEntNote(active ? "Pro is active." : "No active purchase found for " + user.email + ".");
+    } catch {
+      setEntNote("Could not reach the purchase lookup. Try again.");
+    }
+    setEntBusy(false);
+  }
+
+  async function manageBilling() {
+    if (!user?.email) return;
+    setEntNote(null);
+    try {
+      const r = await fetch(MEMBERSHIP_API + "/api/billing-portal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, returnUrl: "https://craigslist-flips.vercel.app/" }),
+      });
+      const j = await r.json();
+      if (j.url) {
+        if (Platform.OS === "web") window.open(j.url, "_blank");
+        else void Linking.openURL(j.url);
+        return;
+      }
+    } catch {}
+    setEntNote("No Stripe billing record found for this email.");
   }
 
   async function toggleSaved(item) {
@@ -609,9 +658,53 @@ export default function App() {
                 <Text style={{ color: colors.muted, fontSize: 14, flex: 1 }}>
                   Signed in as <Text style={{ color: colors.text }}>{user.email}</Text>
                 </Text>
+                <Pressable
+                  onPress={() => {
+                    const next = !showSettings;
+                    setShowSettings(next);
+                    if (next && !ent) void refreshEntitlements();
+                  }}
+                  style={{ marginRight: 14 }}
+                >
+                  <Text style={[styles.link, { color: colors.muted, marginTop: 0 }]}>{showSettings ? "Close settings" : "Settings"}</Text>
+                </Pressable>
                 <Pressable onPress={() => void signOutUser()}>
                   <Text style={[styles.link, { color: colors.muted, marginTop: 0 }]}>Sign out</Text>
                 </Pressable>
+              </View>
+            ) : null}
+
+            {user && showSettings ? (
+              <View style={[styles.accountBar, { borderColor: colors.line, backgroundColor: colors.card, flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
+                <Text style={{ color: colors.text, fontWeight: "700", fontSize: 16 }}>Membership</Text>
+                <Text style={{ color: colors.muted, fontSize: 14 }}>
+                  Status:{" "}
+                  <Text style={{ color: colors.text, fontWeight: "600" }}>
+                    {entPro ? (ent?.yarbPro ? "YARB Pro" : "Craig Flip Track Pro") : "Free plan"}
+                  </Text>
+                  {entSubscription ? " · subscription" : ""}
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {!entPro ? (
+                    <Pressable onPress={() => void Linking.openURL(APP_PRO_URL)} style={[styles.button, { borderColor: colors.line }]}>
+                      <Text style={{ color: colors.text }}>Subscribe — $4.99</Text>
+                    </Pressable>
+                  ) : null}
+                  {!entPro ? (
+                    <Pressable onPress={() => void Linking.openURL(YARB_PRO_URL)} style={[styles.button, { borderColor: colors.line }]}>
+                      <Text style={{ color: colors.text }}>YARB Pro — $9.99/mo</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable onPress={() => void refreshEntitlements()} style={[styles.button, { borderColor: colors.line }]}>
+                    <Text style={{ color: colors.text }}>{entBusy ? "Checking…" : "Refresh purchases"}</Text>
+                  </Pressable>
+                  {entSubscription ? (
+                    <Pressable onPress={() => void manageBilling()} style={[styles.button, { borderColor: colors.line }]}>
+                      <Text style={{ color: colors.text }}>Manage or cancel subscription</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                {entNote ? <Text style={{ color: colors.muted, fontSize: 13 }}>{entNote}</Text> : null}
               </View>
             ) : null}
 
