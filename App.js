@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -388,6 +388,15 @@ export default function App() {
   const MEMBERSHIP_API = "https://yarbindustries.com";
   const APP_PRO_URL = "https://buy.stripe.com/bJefZh9dqbYzcEr2Uo5Rm07";
   const YARB_PRO_URL = "https://buy.stripe.com/5kQ6oHahu4w733R8eI5Rm09";
+function YarbPlanFrame() {
+  if (Platform.OS !== "web") return null;
+  return React.createElement("iframe", {
+    src: "https://yarbindustries.com/yarb-plan-embed.html",
+    title: "YARB Pro plan",
+    style: { width: "100%", height: 560, border: 0, borderRadius: 14, background: "transparent" },
+  });
+}
+
   const entPro = Boolean(ent && (ent.yarbPro || (ent.apps && ent.apps.craigfliptrack)));
   const entSubscription = (ent?.purchases || []).find((p) => p.kind === "subscription" && p.active);
 
@@ -684,6 +693,7 @@ export default function App() {
                   </Text>
                   {entSubscription ? " · subscription" : ""}
                 </Text>
+                <YarbPlanFrame />
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   {!entPro ? (
                     <Pressable onPress={() => void Linking.openURL(APP_PRO_URL)} style={[styles.button, { borderColor: colors.line }]}>
